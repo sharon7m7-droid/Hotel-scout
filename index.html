@@ -1,0 +1,2389 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hotel Scout — מנוע חיפוש מלונות</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=IBM+Plex+Sans+Hebrew:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f5f5f0;
+    --surface: #ffffff;
+    --surface2: #f0efe9;
+    --border: #dddbd4;
+    --accent: #b8863a;
+    --accent2: #3a7fa0;
+    --text: #1a1916;
+    --muted: #7a7870;
+    --success: #2e8a50;
+    --danger: #c04040;
+    --marriott: #c41230;
+    --ihg: #003580;
+    --hilton: #003087;
+    --hyatt: #6b2e8a;
+    --other: #2e7d6b;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'IBM Plex Sans Hebrew', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Noise overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.4;
+  }
+
+  /* Header */
+  header {
+    position: relative;
+    z-index: 10;
+    padding: 28px 40px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+    background: rgba(255,255,255,0.97);
+    backdrop-filter: blur(12px);
+  }
+
+  .logo {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+  }
+
+  .logo-text {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.8rem;
+    font-weight: 900;
+    color: var(--accent);
+    letter-spacing: -0.02em;
+  }
+
+  .logo-sub {
+    font-size: 0.75rem;
+    color: var(--muted);
+    font-weight: 300;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .header-actions {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+  }
+
+  .btn {
+    padding: 9px 20px;
+    border-radius: 4px;
+    font-size: 0.85rem;
+    font-family: 'IBM Plex Sans Hebrew', sans-serif;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+    border: none;
+  }
+
+  .btn-ghost {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+
+  .btn-ghost:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .btn-accent {
+    background: var(--accent);
+    color: #0d0d0f;
+    font-weight: 600;
+  }
+
+  .btn-accent:hover {
+    background: #d9b97e;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 20px rgba(201,169,110,0.3);
+  }
+
+  /* Main layout */
+  .app {
+    position: relative;
+    z-index: 1;
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 40px 40px;
+    display: grid;
+    grid-template-columns: 340px 1fr;
+    gap: 32px;
+  }
+
+  /* Sidebar */
+  .sidebar {
+    position: sticky;
+    top: 20px;
+    height: fit-content;
+  }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 28px;
+    margin-bottom: 20px;
+  }
+
+  .panel-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--accent);
+    margin-bottom: 20px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .panel-title .icon { font-size: 1rem; }
+
+  /* Search form */
+  .field-group {
+    margin-bottom: 18px;
+  }
+
+  label {
+    display: block;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 7px;
+  }
+
+  input[type="text"], input[type="date"], input[type="number"], select {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 10px 14px;
+    border-radius: 4px;
+    font-size: 0.9rem;
+    font-family: 'IBM Plex Sans Hebrew', sans-serif;
+    transition: border-color 0.2s;
+    appearance: none;
+  }
+
+  input:focus, select:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+
+  .date-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  /* Chain toggles */
+  .chain-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .chain-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 12px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    cursor: pointer;
+    transition: all 0.2s;
+    font-size: 0.8rem;
+    font-weight: 500;
+    background: var(--surface2);
+    user-select: none;
+  }
+
+  .chain-toggle.active { border-color: var(--accent); background: rgba(201,169,110,0.08); color: var(--accent); }
+  .chain-toggle .dot { width: 8px; height: 8px; border-radius: 50%; }
+  .chain-marriott .dot { background: var(--marriott); }
+  .chain-ihg .dot { background: var(--accent2); }
+  .chain-hilton .dot { background: #5b8cc8; }
+  .chain-hyatt .dot { background: var(--hyatt); }
+  .chain-other .dot { background: var(--other); }
+  .chain-accor .dot { background: #e67e22; }
+
+  /* Filter toggles */
+  .filter-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.88rem;
+  }
+
+  .filter-row:last-child { border-bottom: none; }
+
+  .toggle-switch {
+    width: 40px;
+    height: 22px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    position: relative;
+    cursor: pointer;
+    transition: all 0.2s;
+    flex-shrink: 0;
+  }
+
+  .toggle-switch::after {
+    content: '';
+    position: absolute;
+    width: 16px;
+    height: 16px;
+    background: var(--muted);
+    border-radius: 50%;
+    top: 2px;
+    right: 2px;
+    transition: all 0.2s;
+  }
+
+  .toggle-switch.on { background: rgba(201,169,110,0.2); border-color: var(--accent); }
+  .toggle-switch.on::after { background: var(--accent); right: 20px; }
+
+  /* Points toggle */
+  .points-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin-top: 6px;
+  }
+
+  .points-opt {
+    padding: 7px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    text-align: center;
+    font-size: 0.78rem;
+    cursor: pointer;
+    background: var(--surface2);
+    transition: all 0.2s;
+  }
+
+  .points-opt.active { border-color: var(--accent2); color: var(--accent2); background: rgba(126,184,212,0.08); }
+
+  .search-btn {
+    width: 100%;
+    padding: 14px;
+    background: var(--accent);
+    color: #0d0d0f;
+    border: none;
+    border-radius: 6px;
+    font-size: 1rem;
+    font-weight: 700;
+    font-family: 'IBM Plex Sans Hebrew', sans-serif;
+    cursor: pointer;
+    transition: all 0.25s;
+    margin-top: 8px;
+    letter-spacing: 0.02em;
+  }
+
+  .search-btn:hover {
+    background: #d9b97e;
+    transform: translateY(-2px);
+    box-shadow: 0 6px 24px rgba(201,169,110,0.35);
+  }
+
+  .search-btn:active { transform: translateY(0); }
+
+  /* Saved preferences */
+  .pref-list { list-style: none; }
+  .pref-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 9px 12px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    margin-bottom: 7px;
+    font-size: 0.83rem;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .pref-item:hover { border-color: var(--accent); }
+  .pref-name { font-weight: 500; }
+  .pref-meta { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+  .pref-load { font-size: 0.72rem; color: var(--accent); }
+
+  /* Results area */
+  .results-area {}
+
+  .results-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+  }
+
+  .results-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.5rem;
+    font-weight: 700;
+  }
+
+  .results-count {
+    font-size: 0.8rem;
+    color: var(--muted);
+    font-family: 'IBM Plex Mono', monospace;
+    margin-top: 2px;
+  }
+
+  .sort-bar {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+  }
+
+  .sort-btn {
+    padding: 6px 14px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    font-size: 0.78rem;
+    font-family: 'IBM Plex Sans Hebrew', sans-serif;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .sort-btn.active { background: var(--surface2); border-color: var(--accent); color: var(--accent); }
+  .sort-btn:hover { color: var(--text); border-color: var(--muted); }
+
+  /* Hotel card */
+  .hotel-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 22px 26px;
+    margin-bottom: 14px;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 16px;
+    transition: all 0.2s;
+    cursor: pointer;
+    animation: fadeUp 0.4s ease both;
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .hotel-card:hover {
+    border-color: var(--accent);
+    background: var(--surface2);
+    transform: translateY(-2px);
+    box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+  }
+
+  .hotel-chain-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    padding: 3px 8px;
+    border-radius: 2px;
+    margin-bottom: 8px;
+  }
+
+  .badge-marriott { background: rgba(196,18,48,0.08); color: #b01028; border: 1px solid rgba(196,18,48,0.2); }
+  .badge-ihg { background: rgba(0,53,128,0.08); color: #003580; border: 1px solid rgba(0,53,128,0.2); }
+  .badge-hilton { background: rgba(0,48,135,0.08); color: #2a5aaa; border: 1px solid rgba(0,48,135,0.18); }
+  .badge-hyatt { background: rgba(107,46,138,0.08); color: #6b2e8a; border: 1px solid rgba(107,46,138,0.2); }
+  .badge-other { background: rgba(46,125,107,0.08); color: #2e7d6b; border: 1px solid rgba(46,125,107,0.2); }
+  .badge-melia { background: rgba(192,57,43,0.08); color: #b03020; border: 1px solid rgba(192,57,43,0.2); }
+
+  .hotel-name {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.2rem;
+    font-weight: 700;
+    margin-bottom: 4px;
+    line-height: 1.3;
+  }
+
+  .hotel-location {
+    font-size: 0.82rem;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+
+  .hotel-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+
+  .tag {
+    font-size: 0.72rem;
+    padding: 3px 9px;
+    border-radius: 20px;
+    font-weight: 500;
+  }
+
+  .tag-green { background: rgba(46,138,80,0.1); color: var(--success); border: 1px solid rgba(46,138,80,0.2); }
+  .tag-blue { background: rgba(58,127,160,0.1); color: var(--accent2); border: 1px solid rgba(58,127,160,0.2); }
+  .tag-gold { background: rgba(184,134,58,0.1); color: var(--accent); border: 1px solid rgba(184,134,58,0.2); }
+  .tag-red { background: rgba(192,64,64,0.1); color: var(--danger); border: 1px solid rgba(192,64,64,0.2); }
+
+  /* Payment policy */
+  .payment-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 3px;
+  }
+  .payment-prepay  { background: rgba(200,120,40,0.1); color: #a06020; border: 1px solid rgba(200,120,40,0.25); }
+  .payment-onsite  { background: rgba(46,138,80,0.1); color: var(--success); border: 1px solid rgba(46,138,80,0.2); }
+  .payment-either  { background: rgba(58,127,160,0.1); color: var(--accent2); border: 1px solid rgba(58,127,160,0.2); }
+
+  .hotel-rating {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.82rem;
+    color: var(--muted);
+  }
+
+  .stars { color: var(--accent); font-size: 0.75rem; letter-spacing: 1px; }
+
+  .hotel-price-col {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: space-between;
+    min-width: 150px;
+  }
+
+  .price-main {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 1.5rem;
+    font-weight: 500;
+    color: var(--accent);
+    text-align: left;
+  }
+
+  .price-per {
+    font-size: 0.72rem;
+    color: var(--muted);
+    text-align: left;
+  }
+
+  .price-compare {
+    font-size: 0.75rem;
+    color: var(--muted);
+    text-align: left;
+    margin-top: 4px;
+  }
+
+  .price-compare span { color: var(--success); }
+
+  .points-price {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.82rem;
+    color: var(--accent2);
+    margin-top: 4px;
+  }
+
+  .book-btns {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 10px;
+  }
+
+  .book-btn {
+    padding: 7px 14px;
+    border-radius: 4px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    font-family: 'IBM Plex Sans Hebrew', sans-serif;
+    cursor: pointer;
+    border: none;
+    transition: all 0.2s;
+    text-align: center;
+    text-decoration: none;
+    display: block;
+  }
+
+  .book-direct { background: var(--accent); color: #0d0d0f; }
+  .book-direct:hover { background: #d9b97e; }
+  .book-compare { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+  .book-compare:hover { border-color: var(--accent2); color: var(--accent2); }
+
+  /* Empty state */
+  .empty-state {
+    text-align: center;
+    padding: 80px 40px;
+    color: var(--muted);
+  }
+
+  .empty-icon {
+    font-size: 4rem;
+    margin-bottom: 20px;
+    opacity: 0.3;
+  }
+
+  .empty-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.4rem;
+    color: var(--text);
+    margin-bottom: 8px;
+  }
+
+  /* Loading */
+  .loading {
+    display: none;
+    text-align: center;
+    padding: 60px;
+  }
+
+  .loading.show { display: block; }
+
+  .spinner {
+    display: inline-block;
+    width: 40px;
+    height: 40px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    margin-bottom: 16px;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .loading-text {
+    font-size: 0.85rem;
+    color: var(--muted);
+    font-family: 'IBM Plex Mono', monospace;
+  }
+
+  .loading-step {
+    font-size: 0.78rem;
+    color: var(--accent);
+    margin-top: 8px;
+    min-height: 20px;
+  }
+
+  /* Export bar */
+  .export-bar {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 20px;
+    opacity: 0;
+    transition: opacity 0.3s;
+    pointer-events: none;
+  }
+
+  .export-bar.show { opacity: 1; pointer-events: all; }
+
+  /* Modal */
+  .modal-bg {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.8);
+    z-index: 100;
+    backdrop-filter: blur(4px);
+    animation: fadeIn 0.2s ease;
+  }
+
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+  .modal-bg.show { display: flex; align-items: center; justify-content: center; }
+
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 36px;
+    max-width: 500px;
+    width: 90%;
+    animation: slideUp 0.3s ease;
+  }
+
+  @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+  .modal-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.4rem;
+    font-weight: 700;
+    margin-bottom: 20px;
+    color: var(--accent);
+  }
+
+  .modal-close {
+    position: absolute;
+    top: 16px;
+    left: 16px;
+    background: none;
+    border: none;
+    color: var(--muted);
+    font-size: 1.2rem;
+    cursor: pointer;
+  }
+
+  /* Compare panel */
+  .compare-bar {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    padding: 14px 40px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    z-index: 50;
+    transform: translateY(100%);
+    transition: transform 0.3s;
+  }
+
+  .compare-bar.show { transform: translateY(0); }
+
+  .compare-items {
+    display: flex;
+    gap: 10px;
+    flex: 1;
+  }
+
+  .compare-chip {
+    padding: 6px 12px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    font-size: 0.8rem;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .compare-chip-x {
+    cursor: pointer;
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+
+  .compare-chip-x:hover { color: var(--danger); }
+
+  /* Responsive */
+  @media (max-width: 900px) {
+    .app { grid-template-columns: 1fr; }
+    .sidebar { position: static; }
+    header { padding: 20px; }
+    .app { padding: 20px; }
+  }
+
+  /* Notification */
+  .notif {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: var(--surface);
+    border: 1px solid var(--accent);
+    border-radius: 6px;
+    padding: 12px 18px;
+    font-size: 0.85rem;
+    color: var(--accent);
+    z-index: 200;
+    animation: notifIn 0.3s ease;
+    display: none;
+  }
+
+  .notif.show { display: block; }
+
+  @keyframes notifIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  select option { background: var(--surface2); }
+
+  /* Demand Alert Banner */
+  .demand-banner {
+    border-radius: 8px;
+    padding: 16px 20px;
+    border: 1px solid;
+    animation: fadeUp 0.4s ease both;
+  }
+  .demand-banner.high {
+    background: rgba(224,112,112,0.08);
+    border-color: rgba(224,112,112,0.35);
+  }
+  .demand-banner.medium {
+    background: rgba(201,169,110,0.08);
+    border-color: rgba(201,169,110,0.35);
+  }
+  .demand-banner.low {
+    background: rgba(109,191,138,0.08);
+    border-color: rgba(109,191,138,0.3);
+  }
+  .demand-banner-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .demand-level-badge {
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    padding: 3px 9px;
+    border-radius: 3px;
+  }
+  .demand-level-badge.high { background: rgba(224,112,112,0.2); color: var(--danger); }
+  .demand-level-badge.medium { background: rgba(201,169,110,0.2); color: var(--accent); }
+  .demand-level-badge.low { background: rgba(109,191,138,0.2); color: var(--success); }
+  .demand-title { font-weight: 600; font-size: 0.92rem; }
+  .demand-events { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .demand-event-chip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 11px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    font-size: 0.78rem;
+  }
+  .demand-advice {
+    margin-top: 10px;
+    font-size: 0.82rem;
+    color: var(--muted);
+    line-height: 1.6;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+  }
+  .demand-loading {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 18px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 0.84rem;
+    color: var(--muted);
+  }
+  .demand-spinner {
+    width: 16px; height: 16px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent2);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    flex-shrink: 0;
+  }
+
+  /* Other Chains & Events Toggle */
+  .chain-other-chains { grid-column: 1 / -1; font-style: italic; position: relative; }
+  .chain-other-chains .dot { background: linear-gradient(135deg,#7f8c8d,#95a5a6) !important; }
+  .chain-other-chains::after { content: attr(title); position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); background: rgba(30,28,26,0.92); color: #f5f0e8; font-size: 0.72rem; padding: 5px 10px; border-radius: 6px; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.2s; z-index: 100; }
+  .chain-other-chains:hover::after { opacity: 1; }
+  .badge-radisson    { background: rgba(0,74,152,0.08);   color: #004a98; border: 1px solid rgba(0,74,152,0.2); }
+  .badge-nh          { background: rgba(0,123,65,0.08);   color: #007b41; border: 1px solid rgba(0,123,65,0.2); }
+  .badge-bestwestern { background: rgba(0,119,200,0.08);  color: #0077c8; border: 1px solid rgba(0,119,200,0.2); }
+  .badge-independent { background: rgba(120,80,40,0.08);  color: #78501a; border: 1px solid rgba(120,80,40,0.2); }
+  .badge-boutique    { background: rgba(130,60,100,0.08); color: #823c64; border: 1px solid rgba(130,60,100,0.2); }
+  .badge-slh         { background: rgba(60,80,120,0.08);  color: #3c5078; border: 1px solid rgba(60,80,120,0.2); }
+  .badge-kempinski   { background: rgba(80,0,80,0.08);    color: #500050; border: 1px solid rgba(80,0,80,0.2); }
+  .demand-events-toggle { display:inline-flex; align-items:center; gap:6px; margin-top:10px; padding:5px 12px; background:var(--surface2); border:1px solid var(--border); border-radius:20px; font-size:.8rem; font-weight:600; cursor:pointer; color:var(--text); transition:background .18s; font-family:inherit; }
+  .demand-events-toggle:hover { background:var(--surface3,#e8e3da); }
+  .demand-events-toggle-icon { font-size:.65rem; transition:transform .2s ease; display:inline-block; }
+
+  /* Trip Style */
+  .trip-style-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 7px;
+  }
+
+  .trip-style-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 10px 6px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    cursor: pointer;
+    transition: all 0.2s;
+    text-align: center;
+    user-select: none;
+  }
+
+  .trip-style-btn:hover { border-color: var(--muted); }
+  .trip-style-btn.active { border-color: var(--accent); background: rgba(201,169,110,0.1); }
+
+  /* Traveler selector */
+  .traveler-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 7px;
+  }
+
+  .traveler-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 9px 4px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    cursor: pointer;
+    transition: all 0.2s;
+    user-select: none;
+  }
+
+  .traveler-btn:hover { border-color: var(--muted); }
+  .traveler-btn.active { border-color: var(--accent2); background: rgba(126,184,212,0.1); }
+
+  .traveler-icon { font-size: 1.2rem; margin-bottom: 3px; }
+  .traveler-label { font-size: 0.73rem; font-weight: 500; color: var(--text); }
+
+  /* Currency selector */
+  .currency-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 5px;
+  }
+
+  .currency-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 7px 3px;
+    border-radius: 5px;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    cursor: pointer;
+    transition: all 0.2s;
+    user-select: none;
+  }
+
+  .currency-btn:hover { border-color: var(--muted); }
+  .currency-btn.active { border-color: var(--accent); background: rgba(201,169,110,0.12); }
+
+  .currency-symbol { font-size: 1rem; font-weight: 700; color: var(--accent); line-height: 1; }
+  .currency-code   { font-size: 0.62rem; color: var(--muted); margin-top: 2px; letter-spacing: 0.04em; }
+
+  /* Room type accordion */
+  .room-accordion {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    margin-top: 14px;
+    overflow: hidden;
+  }
+
+  .room-accordion-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    cursor: pointer;
+    font-size: 0.84rem;
+    font-weight: 600;
+    background: var(--surface2);
+    user-select: none;
+    transition: background 0.15s;
+  }
+
+  .room-accordion-header:hover { background: var(--border); }
+
+  .room-accordion-body {
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height 0.3s ease, padding 0.3s;
+    padding: 0 12px;
+    background: var(--surface);
+  }
+
+  .room-accordion-body.open {
+    max-height: 260px;
+    padding: 12px;
+  }
+
+  .room-type-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+
+  .room-type-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 8px 4px;
+    border-radius: 5px;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    cursor: pointer;
+    transition: all 0.2s;
+    text-align: center;
+    user-select: none;
+  }
+
+  .room-type-btn:hover { border-color: var(--muted); }
+  .room-type-btn.active { border-color: var(--accent); background: rgba(184,134,58,0.08); }
+
+  .room-type-icon  { font-size: 1.1rem; margin-bottom: 2px; }
+  .room-type-label { font-size: 0.7rem; font-weight: 600; color: var(--text); line-height: 1.2; }
+  .room-type-sub   { font-size: 0.6rem; color: var(--muted); margin-top: 1px; }
+
+  .trip-icon { font-size: 1.3rem; margin-bottom: 3px; }
+  .trip-label { font-size: 0.78rem; font-weight: 600; color: var(--text); }
+  .trip-sub { font-size: 0.65rem; color: var(--muted); margin-top: 1px; }
+
+  /* Match score on hotel card */
+  .match-score-bar {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+  }
+
+  .match-score-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 6px;
+    font-size: 0.75rem;
+  }
+
+  .match-score-label { color: var(--muted); }
+  .match-score-pct { font-weight: 700; font-family: 'IBM Plex Mono', monospace; }
+  .match-score-pct.high { color: var(--success); }
+  .match-score-pct.mid  { color: var(--accent); }
+  .match-score-pct.low  { color: var(--danger); }
+
+  .match-bar-track {
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+    margin-bottom: 6px;
+  }
+
+  .match-bar-fill {
+    height: 100%;
+    border-radius: 2px;
+    transition: width 0.6s ease;
+  }
+
+  .match-reason {
+    font-size: 0.72rem;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+
+  .match-loading {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 0.72rem;
+    color: var(--muted);
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+  }
+
+  .match-mini-spinner {
+    width: 12px; height: 12px;
+    border: 1.5px solid var(--border);
+    border-top-color: var(--accent2);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    flex-shrink: 0;
+  }
+
+  .field-inline { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  .price-range-row { display: flex; align-items: center; gap: 8px; font-size: 0.82rem; color: var(--muted); }
+  .price-range-row input { text-align: center; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-text">✦ Hotel Scout</div>
+    <div class="logo-sub">מנוע חיפוש מלונות אישי</div>
+  </div>
+  <div class="header-actions">
+    <button class="btn btn-ghost" onclick="openSavePrefs()">💾 שמור העדפות</button>
+    <button class="btn btn-ghost" onclick="exportResults()">📤 ייצוא</button>
+  </div>
+</header>
+
+<div class="app">
+  <!-- Sidebar -->
+  <div class="sidebar">
+
+    <!-- Search Panel -->
+    <div class="panel">
+      <div class="panel-title"><span class="icon">🔍</span> חיפוש מלונות</div>
+
+      <div class="field-group">
+        <label>יעד</label>
+        <input type="text" id="dest" placeholder="עיר, מדינה או אזור..." />
+      </div>
+
+      <div class="field-group">
+        <label>תאריכים</label>
+        <div class="date-row">
+          <input type="date" id="checkin" />
+          <input type="date" id="checkout" />
+        </div>
+      </div>
+
+      <div class="field-group field-inline">
+        <div>
+          <label>אורחים</label>
+          <input type="number" id="guests" value="2" min="1" max="6" />
+        </div>
+        <div>
+          <label>חדרים</label>
+          <input type="number" id="rooms" value="1" min="1" max="4" />
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label>מטבע תצוגה</label>
+        <div class="currency-grid" id="currencyGrid">
+          <div class="currency-btn" data-currency="USD" onclick="selectCurrency(this)">
+            <span class="currency-symbol">$</span><span class="currency-code">USD</span>
+          </div>
+          <div class="currency-btn active" data-currency="ILS" onclick="selectCurrency(this)">
+            <span class="currency-symbol">₪</span><span class="currency-code">ILS</span>
+          </div>
+          <div class="currency-btn" data-currency="EUR" onclick="selectCurrency(this)">
+            <span class="currency-symbol">€</span><span class="currency-code">EUR</span>
+          </div>
+          <div class="currency-btn" data-currency="THB" onclick="selectCurrency(this)">
+            <span class="currency-symbol">฿</span><span class="currency-code">THB</span>
+          </div>
+          <div class="currency-btn" data-currency="GBP" onclick="selectCurrency(this)">
+            <span class="currency-symbol">£</span><span class="currency-code">GBP</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label id="budgetLabel">תקציב ללילה (₪)</label>
+        <div class="price-range-row">
+          <input type="number" id="priceMin" value="0" min="0" placeholder="מ-" />
+          <span>—</span>
+          <input type="number" id="priceMax" value="2000" min="0" placeholder="עד" />
+        </div>
+      </div>
+    </div>
+
+    <!-- Chains Panel -->
+    <div class="panel">
+      <div class="panel-title"><span class="icon">🏨</span> רשתות מלונות</div>
+      <div class="chain-grid">
+        <div class="chain-toggle chain-marriott active" data-chain="marriott" onclick="toggleChain(this)">
+          <span class="dot"></span> Marriott
+        </div>
+        <div class="chain-toggle chain-ihg active" data-chain="ihg" onclick="toggleChain(this)">
+          <span class="dot"></span> IHG
+        </div>
+        <div class="chain-toggle chain-hilton" data-chain="hilton" onclick="toggleChain(this)">
+          <span class="dot"></span> Hilton
+        </div>
+        <div class="chain-toggle chain-hyatt" data-chain="hyatt" onclick="toggleChain(this)">
+          <span class="dot"></span> Hyatt
+        </div>
+        <div class="chain-toggle chain-other" data-chain="accor" onclick="toggleChain(this)">
+          <span class="dot" style="background:#e67e22"></span> Accor
+        </div>
+        <div class="chain-toggle chain-other" data-chain="wyndham" onclick="toggleChain(this)">
+          <span class="dot"></span> Wyndham
+        </div>
+        <div class="chain-toggle chain-melia" data-chain="melia" onclick="toggleChain(this)">
+          <span class="dot" style="background:#c0392b"></span> Meliá
+        </div>
+        <div class="chain-toggle chain-carlton" data-chain="carlton" onclick="toggleChain(this)">
+          <span class="dot" style="background:#1a5276"></span> Carlton
+        </div>
+        <div class="chain-toggle chain-other-chains" data-chain="other-chains" onclick="toggleChain(this)" title="Radisson, NH Hotels, Best Western, עצמאיים ובוטיק">
+          <span class="dot" style="background:linear-gradient(135deg,#7f8c8d,#95a5a6)"></span> אחרות / עצמאיים
+        </div>
+      </div>
+    </div>
+
+    <!-- Filters Panel -->
+    <div class="panel">
+      <div class="panel-title"><span class="icon">⚙️</span> פילטרים</div>
+
+      <div class="filter-row">
+        <div>
+          <div>ביטול חינם</div>
+          <div style="font-size:0.72rem;color:var(--muted)">רק חדרים עם ביטול ללא עלות</div>
+        </div>
+        <div class="toggle-switch on" id="tog-free-cancel" onclick="toggleFilter(this)"></div>
+      </div>
+
+      <div class="filter-row">
+        <div>
+          <div>ארוחת בוקר כלולה</div>
+          <div style="font-size:0.72rem;color:var(--muted)">B&B או All Inclusive</div>
+        </div>
+        <div class="toggle-switch" id="tog-breakfast" onclick="toggleFilter(this)"></div>
+      </div>
+
+      <div class="filter-row">
+        <div>
+          <div>חניה חינם</div>
+        </div>
+        <div class="toggle-switch" id="tog-parking" onclick="toggleFilter(this)"></div>
+      </div>
+
+      <div class="filter-row">
+        <div>
+          <div>קבלת חיות מחמד</div>
+        </div>
+        <div class="toggle-switch" id="tog-pets" onclick="toggleFilter(this)"></div>
+      </div>
+
+      <div class="filter-row">
+        <div>
+          <div>בריכה / ספא</div>
+        </div>
+        <div class="toggle-switch" id="tog-pool" onclick="toggleFilter(this)"></div>
+      </div>
+
+      <div class="field-group" style="margin-top:16px;margin-bottom:4px">
+        <label>תשלום בנקודות</label>
+        <div class="points-row">
+          <div class="points-opt active" data-pts="cash" onclick="togglePoints(this)">מזומן בלבד</div>
+          <div class="points-opt" data-pts="points" onclick="togglePoints(this)">נקודות בלבד</div>
+          <div class="points-opt" data-pts="both" onclick="togglePoints(this)">שניהם</div>
+          <div class="points-opt" data-pts="mixed" onclick="togglePoints(this)">נקודות + מזומן</div>
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label>דירוג מינימלי</label>
+        <select id="minRating">
+          <option value="0">כל הדירוגים</option>
+          <option value="3">3 כוכבים ומעלה</option>
+          <option value="4" selected>4 כוכבים ומעלה</option>
+          <option value="5">5 כוכבים בלבד</option>
+        </select>
+      </div>
+
+      <!-- Room Type Accordion -->
+      <div class="room-accordion" id="roomAccordion">
+        <div class="room-accordion-header" onclick="toggleRoomAccordion()">
+          <span>🛏️ סוג חדר</span>
+          <span id="roomAccordionSummary" style="font-size:0.75rem;color:var(--accent)">כל הסוגים</span>
+          <span id="roomAccordionArrow" style="color:var(--muted);transition:transform 0.2s">›</span>
+        </div>
+        <div class="room-accordion-body" id="roomAccordionBody">
+          <div class="room-type-grid">
+            <div class="room-type-btn active" data-room="any" onclick="selectRoomType(this)">
+              <span class="room-type-icon">🏠</span>
+              <span class="room-type-label">כל הסוגים</span>
+            </div>
+            <div class="room-type-btn" data-room="standard" onclick="selectRoomType(this)">
+              <span class="room-type-icon">🛏️</span>
+              <span class="room-type-label">Standard</span>
+              <span class="room-type-sub">חדר בסיס</span>
+            </div>
+            <div class="room-type-btn" data-room="superior" onclick="selectRoomType(this)">
+              <span class="room-type-icon">🪟</span>
+              <span class="room-type-label">Superior</span>
+              <span class="room-type-sub">נוף / קומה גבוהה</span>
+            </div>
+            <div class="room-type-btn" data-room="club" onclick="selectRoomType(this)">
+              <span class="room-type-icon">🥂</span>
+              <span class="room-type-label">Club / Lounge</span>
+              <span class="room-type-sub">גישה לטרקלין</span>
+            </div>
+            <div class="room-type-btn" data-room="junior" onclick="selectRoomType(this)">
+              <span class="room-type-icon">🛋️</span>
+              <span class="room-type-label">Junior Suite</span>
+              <span class="room-type-sub">סוויטה קטנה</span>
+            </div>
+            <div class="room-type-btn" data-room="suite" onclick="selectRoomType(this)">
+              <span class="room-type-icon">👑</span>
+              <span class="room-type-label">Suite</span>
+              <span class="room-type-sub">סוויטה מלאה</span>
+            </div>
+          </div>
+          <div id="roomTypeNote" style="display:none;margin-top:8px;font-size:0.72rem;color:var(--muted);background:var(--surface2);padding:8px 10px;border-radius:4px;line-height:1.5"></div>
+        </div>
+      </div>
+
+      <button class="search-btn" onclick="runSearch()">🔍 חפש מלונות</button>
+    </div>
+
+    <!-- Saved Preferences -->
+    <div class="panel">
+      <div class="panel-title"><span class="icon">⭐</span> העדפות שמורות</div>
+
+      <!-- מי נוסע -->
+      <div style="margin-bottom:16px">
+        <label style="font-size:0.72rem;color:var(--muted);display:block;margin-bottom:8px;text-transform:uppercase;letter-spacing:0.08em">מי נוסע?</label>
+        <div class="traveler-grid" id="travelerGrid">
+          <div class="traveler-btn active" data-who="solo" onclick="selectTraveler(this)">
+            <span class="traveler-icon">🧳</span>
+            <span class="traveler-label">לבד</span>
+          </div>
+          <div class="traveler-btn" data-who="friends" onclick="selectTraveler(this)">
+            <span class="traveler-icon">👯</span>
+            <span class="traveler-label">חברים</span>
+          </div>
+          <div class="traveler-btn" data-who="couple" onclick="selectTraveler(this)">
+            <span class="traveler-icon">💑</span>
+            <span class="traveler-label">זוג</span>
+          </div>
+          <div class="traveler-btn" data-who="family" onclick="selectTraveler(this)">
+            <span class="traveler-icon">👨‍👩‍👧</span>
+            <span class="traveler-label">משפחה</span>
+          </div>
+          <div class="traveler-btn" data-who="business" onclick="selectTraveler(this)">
+            <span class="traveler-icon">💼</span>
+            <span class="traveler-label">עסקים</span>
+          </div>
+          <div class="traveler-btn" data-who="group" onclick="selectTraveler(this)">
+            <span class="traveler-icon">👥</span>
+            <span class="traveler-label">קבוצה</span>
+          </div>
+        </div>
+      </div>
+
+      <div style="border-top:1px solid var(--border);padding-top:14px">
+        <div style="font-size:0.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:10px">פרופילים שמורים</div>
+        <ul class="pref-list" id="prefList">
+          <li class="pref-item" onclick="loadPreset('business')">
+            <div>
+              <div class="pref-name">🏢 נסיעת עסקים</div>
+              <div class="pref-meta">Marriott, IHG · ביטול חינם · 4★+</div>
+            </div>
+            <span class="pref-load">טען ›</span>
+          </li>
+          <li class="pref-item" onclick="loadPreset('family')">
+            <div>
+              <div class="pref-name">👨‍👩‍👧 משפחה</div>
+              <div class="pref-meta">כל הרשתות · בריכה · ארוחת בוקר</div>
+            </div>
+            <span class="pref-load">טען ›</span>
+          </li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- Trip Style Panel -->
+    <div class="panel">
+      <div class="panel-title"><span class="icon">🧭</span> אופי הטיול</div>
+      <div style="font-size:0.78rem;color:var(--muted);margin-bottom:12px">בחר אחד או יותר — ה-AI ינתח התאמה משולבת</div>
+
+      <div class="trip-style-grid" id="tripStyleGrid">
+        <div class="trip-style-btn active" data-style="nightlife" onclick="toggleTripStyle(this)">
+          <span class="trip-icon">🍸</span>
+          <span class="trip-label">חיי לילה</span>
+          <span class="trip-sub">ברים, מועדונים</span>
+        </div>
+        <div class="trip-style-btn" data-style="food" onclick="toggleTripStyle(this)">
+          <span class="trip-icon">🍽️</span>
+          <span class="trip-label">קולינריה</span>
+          <span class="trip-sub">מסעדות, שווקים</span>
+        </div>
+        <div class="trip-style-btn" data-style="beach" onclick="toggleTripStyle(this)">
+          <span class="trip-icon">🏖️</span>
+          <span class="trip-label">ליד הים</span>
+          <span class="trip-sub">חוף, פרומנד</span>
+        </div>
+        <div class="trip-style-btn" data-style="family" onclick="toggleTripStyle(this)">
+          <span class="trip-icon">👨‍👩‍👧</span>
+          <span class="trip-label">משפחה</span>
+          <span class="trip-sub">שקט, אטרקציות</span>
+        </div>
+        <div class="trip-style-btn" data-style="romantic" onclick="toggleTripStyle(this)">
+          <span class="trip-icon">💑</span>
+          <span class="trip-label">רומנטי</span>
+          <span class="trip-sub">זוגי, אינטימי</span>
+        </div>
+        <div class="trip-style-btn" data-style="culture" onclick="toggleTripStyle(this)">
+          <span class="trip-icon">🎭</span>
+          <span class="trip-label">תרבות</span>
+          <span class="trip-sub">מוזיאונים, היסטוריה</span>
+        </div>
+        <div class="trip-style-btn" data-style="nature" onclick="toggleTripStyle(this)">
+          <span class="trip-icon">🌿</span>
+          <span class="trip-label">טבע ורוגע</span>
+          <span class="trip-sub">פארקים, שקט</span>
+        </div>
+        <div class="trip-style-btn" data-style="business" onclick="toggleTripStyle(this)">
+          <span class="trip-icon">💼</span>
+          <span class="trip-label">עסקים</span>
+          <span class="trip-sub">מרכז, תחבורה</span>
+        </div>
+        <div class="trip-style-btn" data-style="shopping" onclick="toggleTripStyle(this)">
+          <span class="trip-icon">🛍️</span>
+          <span class="trip-label">קניות</span>
+          <span class="trip-sub">בוטיקים, מרכזי קניות</span>
+        </div>
+        <div class="trip-style-btn" data-style="wellness" onclick="toggleTripStyle(this)">
+          <span class="trip-icon">🧖</span>
+          <span class="trip-label">ספא ובריאות</span>
+          <span class="trip-sub">ריטריט, עיסויים</span>
+        </div>
+        <div class="trip-style-btn" data-style="adventure" onclick="toggleTripStyle(this)">
+          <span class="trip-icon">🧗</span>
+          <span class="trip-label">הרפתקאות</span>
+          <span class="trip-sub">אקטיבי, ספורט</span>
+        </div>
+        <div class="trip-style-btn" data-style="luxury" onclick="toggleTripStyle(this)">
+          <span class="trip-icon">✨</span>
+          <span class="trip-label">יוקרה</span>
+          <span class="trip-sub">VIP, פינוק מלא</span>
+        </div>
+      </div>
+
+      <div id="selectedStylesDisplay" style="margin-top:10px;min-height:20px;font-size:0.75rem;color:var(--accent)"></div>
+
+      <div style="margin-top:12px">
+        <label style="font-size:0.72rem;color:var(--muted);display:block;margin-bottom:6px;text-transform:uppercase;letter-spacing:0.08em">פרט בחופשיות (אופציונלי)</label>
+        <textarea id="tripNote" placeholder='למשל: "שני חברים, אוהבים ברים מוסיקליים ואוכל רחוב, לא מועדונים רועשים"' style="width:100%;background:#ffffff;border:1px solid var(--border);color:var(--text);padding:9px 12px;border-radius:4px;font-size:0.8rem;font-family:inherit;resize:vertical;min-height:70px;box-sizing:border-box;line-height:1.5"></textarea>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Results -->
+  <div class="results-area">
+
+    <div class="results-header">
+      <div>
+        <div class="results-title" id="resultsTitle">מוכן לחיפוש</div>
+        <div class="results-count" id="resultsCount">הגדר פרמטרים ולחץ חיפוש</div>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-ghost" id="compareBtn" style="display:none" onclick="openCompare()">השוואה (0)</button>
+      </div>
+    </div>
+
+    <div class="export-bar" id="exportBar">
+      <button class="btn btn-ghost" onclick="exportCSV()">📊 ייצוא Excel/CSV</button>
+      <button class="btn btn-ghost" onclick="exportPDF()">📄 ייצוא PDF</button>
+      <button class="btn btn-ghost" onclick="copyLinks()">🔗 העתק קישורים</button>
+    </div>
+
+    <!-- Demand Alert Banner -->
+    <div id="demandBanner" style="display:none;margin-bottom:16px"></div>
+
+    <div class="sort-bar" id="sortBar" style="display:none">
+      <button class="sort-btn" onclick="sortResults('price', this)">מחיר ↑</button>
+      <button class="sort-btn" onclick="sortResults('rating', this)">דירוג ↓</button>
+      <button class="sort-btn" onclick="sortResults('chain', this)">רשת</button>
+      <button class="sort-btn" onclick="sortResults('value', this)">ערך לכסף</button>
+      <button class="sort-btn active" id="sortMatchBtn" onclick="sortResults('match', this)">🧭 התאמה לטיול ↓</button>
+    </div>
+
+    <div class="loading" id="loading">
+      <div class="spinner"></div>
+      <div class="loading-text">מחפש מלונות...</div>
+      <div class="loading-step" id="loadingStep">בודק זמינות ב-Marriott</div>
+    </div>
+
+    <div id="resultsContainer">
+      <div class="empty-state">
+        <div class="empty-icon">
+          <svg width="100" height="120" viewBox="0 0 100 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <!-- HOTEL text -->
+            <text x="50" y="12" text-anchor="middle" font-family="serif" font-size="9" font-weight="700" letter-spacing="3" fill="#c9a96e">HOTEL</text>
+            <!-- Underline -->
+            <line x1="18" y1="15" x2="82" y2="15" stroke="#c9a96e" stroke-width="0.8" opacity="0.5"/>
+            <!-- Antenna -->
+            <line x1="50" y1="18" x2="50" y2="22" stroke="#c9a96e" stroke-width="1.2" stroke-linecap="round"/>
+            <circle cx="50" cy="21" r="1.5" fill="#c9a96e" opacity="0.8"/>
+            <!-- Main tower — tall building -->
+            <rect x="30" y="22" width="40" height="88" rx="2" fill="#2a2a35" stroke="#1a1a22" stroke-width="1.2"/>
+            <!-- Side wings (lower) -->
+            <rect x="12" y="58" width="20" height="52" rx="2" fill="#222230" stroke="#1a1a22" stroke-width="1"/>
+            <rect x="68" y="58" width="20" height="52" rx="2" fill="#222230" stroke="#1a1a22" stroke-width="1"/>
+            <!-- Tower windows col 1 -->
+            <rect x="34" y="27" width="7" height="5" rx="0.8" fill="#7eb8d4" opacity="0.9"/>
+            <rect x="34" y="35" width="7" height="5" rx="0.8" fill="#c9a96e" opacity="0.9"/>
+            <rect x="34" y="43" width="7" height="5" rx="0.8" fill="#7eb8d4" opacity="0.7"/>
+            <rect x="34" y="51" width="7" height="5" rx="0.8" fill="#7eb8d4" opacity="0.85"/>
+            <rect x="34" y="59" width="7" height="5" rx="0.8" fill="#c9a96e" opacity="0.8"/>
+            <rect x="34" y="67" width="7" height="5" rx="0.8" fill="#7eb8d4" opacity="0.6"/>
+            <rect x="34" y="75" width="7" height="5" rx="0.8" fill="#c9a96e" opacity="0.9"/>
+            <!-- Tower windows col 2 -->
+            <rect x="46" y="27" width="7" height="5" rx="0.8" fill="#c9a96e" opacity="0.7"/>
+            <rect x="46" y="35" width="7" height="5" rx="0.8" fill="#7eb8d4" opacity="0.95"/>
+            <rect x="46" y="43" width="7" height="5" rx="0.8" fill="#c9a96e" opacity="0.85"/>
+            <rect x="46" y="51" width="7" height="5" rx="0.8" fill="#7eb8d4" opacity="0.75"/>
+            <rect x="46" y="59" width="7" height="5" rx="0.8" fill="#c9a96e" opacity="0.95"/>
+            <rect x="46" y="67" width="7" height="5" rx="0.8" fill="#7eb8d4" opacity="0.8"/>
+            <rect x="46" y="75" width="7" height="5" rx="0.8" fill="#7eb8d4" opacity="0.65"/>
+            <!-- Tower windows col 3 -->
+            <rect x="58" y="27" width="7" height="5" rx="0.8" fill="#7eb8d4" opacity="0.75"/>
+            <rect x="58" y="35" width="7" height="5" rx="0.8" fill="#c9a96e" opacity="0.9"/>
+            <rect x="58" y="43" width="7" height="5" rx="0.8" fill="#7eb8d4" opacity="0.95"/>
+            <rect x="58" y="51" width="7" height="5" rx="0.8" fill="#c9a96e" opacity="0.6"/>
+            <rect x="58" y="59" width="7" height="5" rx="0.8" fill="#7eb8d4" opacity="0.85"/>
+            <rect x="58" y="67" width="7" height="5" rx="0.8" fill="#c9a96e" opacity="0.75"/>
+            <rect x="58" y="75" width="7" height="5" rx="0.8" fill="#7eb8d4" opacity="0.9"/>
+            <!-- Wing windows left -->
+            <rect x="15" y="63" width="6" height="4" rx="0.8" fill="#7eb8d4" opacity="0.75"/>
+            <rect x="23" y="63" width="5" height="4" rx="0.8" fill="#c9a96e" opacity="0.7"/>
+            <rect x="15" y="71" width="6" height="4" rx="0.8" fill="#c9a96e" opacity="0.85"/>
+            <rect x="23" y="71" width="5" height="4" rx="0.8" fill="#7eb8d4" opacity="0.6"/>
+            <rect x="15" y="79" width="6" height="4" rx="0.8" fill="#7eb8d4" opacity="0.7"/>
+            <rect x="23" y="79" width="5" height="4" rx="0.8" fill="#c9a96e" opacity="0.75"/>
+            <!-- Wing windows right -->
+            <rect x="71" y="63" width="6" height="4" rx="0.8" fill="#c9a96e" opacity="0.75"/>
+            <rect x="79" y="63" width="6" height="4" rx="0.8" fill="#7eb8d4" opacity="0.65"/>
+            <rect x="71" y="71" width="6" height="4" rx="0.8" fill="#7eb8d4" opacity="0.85"/>
+            <rect x="79" y="71" width="6" height="4" rx="0.8" fill="#c9a96e" opacity="0.55"/>
+            <rect x="71" y="79" width="6" height="4" rx="0.8" fill="#c9a96e" opacity="0.65"/>
+            <rect x="79" y="79" width="6" height="4" rx="0.8" fill="#7eb8d4" opacity="0.75"/>
+            <!-- Entrance canopy -->
+            <rect x="38" y="95" width="24" height="3" rx="1" fill="#c9a96e" opacity="0.7"/>
+            <!-- Door -->
+            <rect x="43" y="98" width="6" height="12" rx="1" fill="#1a1a22" stroke="#111118" stroke-width="0.8"/>
+            <rect x="51" y="98" width="6" height="12" rx="1" fill="#1a1a22" stroke="#111118" stroke-width="0.8"/>
+            <!-- Ground -->
+            <line x1="5" y1="110" x2="95" y2="110" stroke="#aaa8a0" stroke-width="1.2" stroke-linecap="round"/>
+            <!-- Ground glow -->
+            <ellipse cx="50" cy="110" rx="35" ry="2" fill="#c9a96e" opacity="0.15"/>
+          </svg>
+        </div>
+        <div class="empty-title">מוכן לחיפוש</div>
+        <div style="font-size:0.88rem;margin-top:8px">הגדר יעד, תאריכים, ובחר את הרשתות שמעניינות אותך</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Compare bar -->
+<div class="compare-bar" id="compareBar">
+  <div style="font-size:0.85rem;font-weight:600;color:var(--accent)">השוואה:</div>
+  <div class="compare-items" id="compareItems"></div>
+  <button class="btn btn-accent" onclick="showComparison()">השווה</button>
+  <button class="btn btn-ghost" onclick="clearCompare()">נקה</button>
+</div>
+
+<!-- Save Prefs Modal -->
+<div class="modal-bg" id="saveModal">
+  <div class="modal" style="position:relative">
+    <button class="modal-close" onclick="closeModal('saveModal')">✕</button>
+    <div class="modal-title">💾 שמור העדפות נוכחיות</div>
+    <div class="field-group">
+      <label>שם ההעדפה</label>
+      <input type="text" id="prefName" placeholder="למשל: נסיעה לונדון, טיול משפחתי..." />
+    </div>
+    <button class="btn btn-accent" style="width:100%;margin-top:8px" onclick="saveCurrentPrefs()">שמור</button>
+  </div>
+</div>
+
+<!-- Compare Modal -->
+<div class="modal-bg" id="compareModal">
+  <div class="modal" style="max-width:800px;width:95%;position:relative">
+    <button class="modal-close" onclick="closeModal('compareModal')">✕</button>
+    <div class="modal-title">📊 השוואת מלונות</div>
+    <div id="compareContent" style="overflow-x:auto"></div>
+  </div>
+</div>
+
+<!-- Notification -->
+<div class="notif" id="notif"></div>
+
+<script>
+// ========== State ==========
+let currentResults = [];
+let compareList = [];
+let selectedChains = ['marriott', 'ihg'];
+let savedPrefs = JSON.parse(localStorage.getItem('hotelPrefs') || '[]');
+let pointsMode = 'cash';
+let matchScores = {}; // id → {score, reason}
+let selectedTripStyles = [];
+
+// ========== Currency ==========
+let selectedCurrency = 'ILS';
+
+// שערי המרה משוערים מ-USD
+const EXCHANGE_RATES = {
+  USD: 1,
+  ILS: 3.72,
+  EUR: 0.92,
+  THB: 35.5,
+  GBP: 0.79,
+};
+
+const CURRENCY_META = {
+  USD: { symbol: '$',  name: 'דולר אמריקאי',   defaultMax: 500   },
+  ILS: { symbol: '₪', name: 'שקל ישראלי',      defaultMax: 2000  },
+  EUR: { symbol: '€', name: 'יורו',             defaultMax: 460   },
+  THB: { symbol: '฿', name: 'באט תאילנדי',     defaultMax: 18000 },
+  GBP: { symbol: '£', name: 'לירה שטרלינג',    defaultMax: 400   },
+};
+
+function toSelectedCurrency(usdAmount) {
+  return Math.round(usdAmount * EXCHANGE_RATES[selectedCurrency]);
+}
+
+function formatPrice(usdAmount) {
+  const converted = toSelectedCurrency(usdAmount);
+  const sym = CURRENCY_META[selectedCurrency].symbol;
+  // פורמט מספר עם פסיק אלפים
+  return sym + converted.toLocaleString('he-IL');
+}
+
+function selectCurrency(el) {
+  document.querySelectorAll('.currency-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  selectedCurrency = el.dataset.currency;
+
+  const meta = CURRENCY_META[selectedCurrency];
+  // עדכן label תקציב
+  document.getElementById('budgetLabel').textContent = `תקציב ללילה (${meta.symbol})`;
+  // עדכן ערך ברירת מחדל של תקציב מקסימום
+  document.getElementById('priceMax').value = meta.defaultMax;
+  document.getElementById('priceMin').value = 0;
+
+  // אם יש תוצאות — רנדר מחדש עם המטבע החדש
+  if (currentResults.length) {
+    const dest = document.getElementById('resultsTitle').textContent.replace('תוצאות: ', '');
+    renderResults(currentResults, dest);
+    if (Object.keys(matchScores).length) {
+      currentResults.forEach(h => { if (matchScores[h.id]) renderMatchScore(matchScores[h.id]); });
+    }
+    showNotif(`✦ מחירים בוצעו המרה ל-${meta.name}`);
+  }
+}
+
+// ממיין כרטיסים קיימים ב-DOM לפי ציון התאמה
+function rerankByMatch(hotels) {
+  const container = document.getElementById('resultsContainer');
+  if (!container) return;
+
+  // מיין לפי ציון יורד
+  const sorted = [...hotels].sort((a, b) => {
+    const sa = matchScores[a.id]?.score ?? 0;
+    const sb = matchScores[b.id]?.score ?? 0;
+    return sb - sa;
+  });
+
+  // סדר מחדש ב-DOM בלי לרנדר מחדש (שומר את ציוני ה-match שכבר הוצגו)
+  sorted.forEach(h => {
+    const card = document.getElementById(`card-${h.id}`);
+    if (card) container.appendChild(card);
+  });
+
+  // עדכן כפתור מיון
+  document.querySelectorAll('.sort-btn').forEach(b => b.classList.remove('active'));
+  const matchBtn = document.getElementById('sortMatchBtn');
+  if (matchBtn) matchBtn.classList.add('active');
+
+  showNotif('✦ מוינו לפי התאמה לאופי הטיול');
+}
+
+// ========== Demo Hotel Data ==========
+// paymentPolicy: 'prepay' = תשלום מראש, 'onsite' = תשלום במקום, 'either' = שתי אפשרויות
+const DEMO_HOTELS = [
+  { id:1,  name:"JW Marriott Hotel",                  chain:"marriott", location:"London, UK",      stars:5, rating:4.7, reviewCount:2841, pricePerNight:289, pointsPerNight:45000, roomSqm:38, paymentPolicy:'either',  breakfast:false, freeCancel:true,  parking:false, pool:true,  pets:false, tags:["בריכה","לאונג' עסקים"], img:"🏨", valueScore:4.2 },
+  { id:2,  name:"InterContinental Westminster",        chain:"ihg",      location:"London, UK",      stars:5, rating:4.8, reviewCount:1923, pricePerNight:340, pointsPerNight:60000, roomSqm:45, paymentPolicy:'prepay',  breakfast:true,  freeCancel:true,  parking:true,  pool:false, pets:false, tags:["בוקר כלול","חניה חינם"], img:"🏩", valueScore:4.5 },
+  { id:3,  name:"Marriott County Hall",                chain:"marriott", location:"London, UK",      stars:4, rating:4.5, reviewCount:3102, pricePerNight:195, pointsPerNight:35000, roomSqm:32, paymentPolicy:'onsite',  breakfast:false, freeCancel:true,  parking:false, pool:true,  pets:true,  tags:["נוף לתמזה","Pet-friendly"], img:"🏰", valueScore:4.8 },
+  { id:4,  name:"Holiday Inn Express Southwark",       chain:"ihg",      location:"London, UK",      stars:3, rating:4.2, reviewCount:4567, pricePerNight:89,  pointsPerNight:15000, roomSqm:22, paymentPolicy:'prepay',  breakfast:true,  freeCancel:false, parking:false, pool:false, pets:false, tags:["בוקר כלול","מיקום מצוין"], img:"🏢", valueScore:4.6 },
+  { id:5,  name:"Hilton London Bankside",              chain:"hilton",   location:"London, UK",      stars:5, rating:4.6, reviewCount:2100, pricePerNight:265, pointsPerNight:55000, roomSqm:40, paymentPolicy:'either',  breakfast:false, freeCancel:true,  parking:true,  pool:true,  pets:false, tags:["בריכה","ספא"], img:"🏨", valueScore:4.1 },
+  { id:6,  name:"Park Hyatt London",                   chain:"hyatt",    location:"London, UK",      stars:5, rating:4.9, reviewCount:890,  pricePerNight:520, pointsPerNight:25000, roomSqm:55, paymentPolicy:'onsite',  breakfast:true,  freeCancel:false, parking:true,  pool:true,  pets:false, tags:["ספא","יוקרה"], img:"🏯", valueScore:3.8 },
+  { id:7,  name:"Crowne Plaza Times Sq",               chain:"ihg",      location:"New York, USA",   stars:4, rating:4.4, reviewCount:5230, pricePerNight:199, pointsPerNight:30000, roomSqm:28, paymentPolicy:'prepay',  breakfast:false, freeCancel:true,  parking:false, pool:false, pets:false, tags:["Times Square"], img:"🏙️", valueScore:4.3 },
+  { id:8,  name:"Marriott Marquis NYC",                chain:"marriott", location:"New York, USA",   stars:4, rating:4.5, reviewCount:6120, pricePerNight:320, pointsPerNight:50000, roomSqm:35, paymentPolicy:'either',  breakfast:false, freeCancel:true,  parking:false, pool:true,  pets:false, tags:["Broadway"], img:"🌆", valueScore:4.0 },
+  { id:9,  name:"W Paris - Opéra",                     chain:"marriott", location:"Paris, France",   stars:5, rating:4.7, reviewCount:1450, pricePerNight:390, pointsPerNight:60000, roomSqm:42, paymentPolicy:'prepay',  breakfast:true,  freeCancel:false, parking:false, pool:false, pets:true,  tags:["Pet-friendly","מרכז פריז"], img:"🗼", valueScore:4.2 },
+  { id:10, name:"InterContinental Paris Le Grand",     chain:"ihg",      location:"Paris, France",   stars:5, rating:4.8, reviewCount:2300, pricePerNight:420, pointsPerNight:75000, roomSqm:48, paymentPolicy:'onsite',  breakfast:false, freeCancel:true,  parking:false, pool:false, pets:false, tags:["נוף לאייפל"], img:"🏛️", valueScore:4.4 },
+  { id:11, name:"Meliá White House",                   chain:"melia",    location:"London, UK",      stars:4, rating:4.5, reviewCount:1870, pricePerNight:185, pointsPerNight:28000, roomSqm:30, paymentPolicy:'either',  breakfast:true,  freeCancel:true,  parking:false, pool:false, pets:false, tags:["Regent's Park"], img:"🏨", valueScore:4.6 },
+  { id:12, name:"Gran Meliá Paris",                    chain:"melia",    location:"Paris, France",   stars:5, rating:4.7, reviewCount:980,  pricePerNight:450, pointsPerNight:55000, roomSqm:52, paymentPolicy:'prepay',  breakfast:true,  freeCancel:false, parking:true,  pool:true,  pets:false, tags:["בריכה","יוקרה"], img:"🏯", valueScore:4.1 },
+  { id:13, name:"Meliá New York Times Square",         chain:"melia",    location:"New York, USA",   stars:4, rating:4.3, reviewCount:2140, pricePerNight:229, pointsPerNight:32000, roomSqm:27, paymentPolicy:'onsite',  breakfast:false, freeCancel:true,  parking:false, pool:false, pets:true,  tags:["Pet-friendly","Times Square"], img:"🌆", valueScore:4.4 },
+  { id:20, name:"Radisson Blu Edwardian New Providence", chain:"radisson",    location:"London, UK", stars:5, rating:4.6, reviewCount:1540, pricePerNight:198, pointsPerNight:32000, roomSqm:36, paymentPolicy:'either',  breakfast:false, freeCancel:true,  parking:false, pool:false, pets:false, tags:["מרכז העיר"], img:"🏨", valueScore:4.6 },
+  { id:21, name:"NH London Kensington",                    chain:"nh",          location:"London, UK", stars:4, rating:4.3, reviewCount:980,  pricePerNight:145, pointsPerNight:22000, roomSqm:28, paymentPolicy:'either',  breakfast:true,  freeCancel:true,  parking:false, pool:false, pets:true,  tags:["בוקר כלול","פט פריאנדלי"], img:"🏨", valueScore:4.8 },
+  { id:22, name:"Best Western Premier Shaftesbury",        chain:"bestwestern", location:"London, UK", stars:4, rating:4.1, reviewCount:760,  pricePerNight:120, pointsPerNight:18000, roomSqm:24, paymentPolicy:'onsite',  breakfast:true,  freeCancel:true,  parking:false, pool:false, pets:false, tags:["בוקר כלול","ערך לכסף"], img:"🏨", valueScore:4.9 },
+  { id:23, name:"The Savoy",                               chain:"independent", location:"London, UK", stars:5, rating:4.9, reviewCount:3800, pricePerNight:650, pointsPerNight:0,     roomSqm:42, paymentPolicy:'either',  breakfast:false, freeCancel:true,  parking:true,  pool:true,  pets:true,  tags:["איקוני","ספא","בריכה"], img:"👑", valueScore:4.3 },
+  { id:24, name:"Kimpton Fitzroy London",                  chain:"boutique",    location:"London, UK", stars:5, rating:4.7, reviewCount:1320, pricePerNight:285, pointsPerNight:0,     roomSqm:34, paymentPolicy:'either',  breakfast:false, freeCancel:true,  parking:false, pool:false, pets:true,  tags:["בוטיק","פט פריאנדלי"], img:"🏨", valueScore:4.5 },
+];
+
+// ========== Chain toggle ==========
+function toggleChain(el) {
+  const chain = el.dataset.chain;
+  const OTHER_CHAINS = ['radisson','bestwestern','choice','nh','slh','independent','boutique','rotana','kempinski','shangri-la','four-seasons','peninsula'];
+  if (chain === 'other-chains') {
+    el.classList.toggle('active');
+    const isActive = el.classList.contains('active');
+    OTHER_CHAINS.forEach(c => {
+      if (isActive) { if (!selectedChains.includes(c)) selectedChains.push(c); }
+      else { selectedChains = selectedChains.filter(s => s !== c); }
+    });
+  } else {
+    el.classList.toggle('active');
+    if (el.classList.contains('active')) {
+      if (!selectedChains.includes(chain)) selectedChains.push(chain);
+    } else {
+      selectedChains = selectedChains.filter(s => s !== chain);
+    }
+    const otherBtn = document.querySelector('[data-chain="other-chains"]');
+    const OTHER_CHAINS2 = ['radisson','bestwestern','choice','nh','slh','independent','boutique','rotana','kempinski','shangri-la','four-seasons','peninsula'];
+    if (otherBtn && OTHER_CHAINS2.includes(chain)) {
+      if (OTHER_CHAINS2.some(c => selectedChains.includes(c))) otherBtn.classList.add('active');
+      else otherBtn.classList.remove('active');
+    }
+  }
+}
+
+// ========== Filter toggle ==========
+function toggleFilter(el) {
+  el.classList.toggle('on');
+}
+
+function togglePoints(el) {
+  document.querySelectorAll('.points-opt').forEach(x => x.classList.remove('active'));
+  el.classList.add('active');
+  pointsMode = el.dataset.pts;
+}
+
+// ========== Search ==========
+function runSearch() {
+  const dest = document.getElementById('dest').value.trim();
+  if (!dest) { showNotif('⚠️ אנא הכנס יעד'); return; }
+  if (selectedChains.length === 0) { showNotif('⚠️ בחר לפחות רשת מלונות אחת'); return; }
+
+  const checkin = document.getElementById('checkin').value;
+  const checkout = document.getElementById('checkout').value;
+
+  document.getElementById('loading').classList.add('show');
+  document.getElementById('resultsContainer').innerHTML = '';
+  document.getElementById('sortBar').style.display = 'none';
+  document.getElementById('exportBar').classList.remove('show');
+  matchScores = {}; // איפוס ציוני התאמה
+
+  // הצג טעינת demand באנר
+  const banner = document.getElementById('demandBanner');
+  banner.style.display = 'block';
+  banner.innerHTML = `<div class="demand-loading"><div class="demand-spinner"></div><span>בודק אירועים ועומס ביקוש ב-${dest}...</span></div>`;
+
+  const steps = [
+    'בודק זמינות ב-Marriott...',
+    'בודק זמינות ב-IHG...',
+    'מחפש מחירי נקודות...',
+    'בודק אירועים מיוחדים...',
+    'מסנן לפי הפרמטרים שלך...',
+    'מסדר תוצאות...'
+  ];
+  let i = 0;
+  const stepEl = document.getElementById('loadingStep');
+  const stepInterval = setInterval(() => {
+    if (i < steps.length) stepEl.textContent = steps[i++];
+  }, 350);
+
+  // הרץ demand check ו-hotel search במקביל
+  checkDemand(dest, checkin, checkout);
+
+  setTimeout(() => {
+    clearInterval(stepInterval);
+    document.getElementById('loading').classList.remove('show');
+    const results = filterHotels(dest);
+    currentResults = results;
+    renderResults(results, dest);
+    if (results.length) analyzeMatchScores(results, dest);
+  }, 2200);
+}
+
+// ========== AI Demand Check ==========
+async function checkDemand(dest, checkin, checkout) {
+  const banner = document.getElementById('demandBanner');
+  if (!banner) return;
+  const checkinDate = checkin ? new Date(checkin) : new Date();
+  const checkoutDate = checkout ? new Date(checkout) : new Date();
+  const checkinFmt = checkinDate.toLocaleDateString('he-IL', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  const checkoutFmt = checkoutDate.toLocaleDateString('he-IL', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  banner.style.display = 'block';
+  banner.innerHTML = `<div class="demand-loading"><div class="demand-spinner"></div><span>בודק אירועים ועומס ביקוש ב-${dest}...</span></div>`;
+  const prompt = `אתה מומחה לתיירות ותמחור מלונות.
+המשתמש מחפש מלון ב: ${dest}
+תאריך כניסה: ${checkinFmt}
+תאריך יציאה: ${checkoutFmt}
+
+בדוק אם בתאריכים האלה (או סביבם) צפויים אירועים שיכולים להעלות ביקוש ומחירים באותה עיר/מדינה.
+כגון: פסטיבלים, קונצרטים גדולים, אירועי ספורט, חגים מקומיים, כנסים, ימי זיכרון, חגי לאום, עונות שיא.
+
+ענה אך ורק ב-JSON תקני, ללא טקסט נוסף, ללא backticks, בפורמט הזה בדיוק:
+{
+  "level": "high" | "medium" | "low",
+  "summary": "משפט קצר בעברית על המצב",
+  "events": [
+    { "emoji": "🎵", "name": "שם האירוע", "dates": "תאריכים משוערים", "impact": "השפעה על מחיר" }
+  ],
+  "advice": "המלצה קצרה בעברית למשתמש"
+}
+אם אין אירועים מיוחדים, החזר level: "low" ורשימת events ריקה.
+חשוב: ענה רק JSON, בלי שום טקסט לפניו או אחריו.`;
+  try {
+    const res = await fetch('/api/claude', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: 'claude-sonnet-4-20250514', max_tokens: 1000, messages: [{ role: 'user', content: prompt }] })
+    });
+    const data = await res.json();
+    const text = data?.content?.[0]?.text || '';
+    const clean = text.replace(/```json|```/g, '').trim();
+    const result = JSON.parse(clean);
+    renderDemandBanner(result, dest);
+  } catch (e) {
+    renderDemandBanner({
+      level: 'low',
+      summary: 'לא ניתן לטעון נתוני ביקוש כרגע — מומלץ לבדוק מחירים גמישים',
+      events: [],
+      advice: 'טיפ: תאריכים בסמוך לחגים, אירועי ספורט וכנסים עשויים להיות יקרים יותר. נסה לחפש תאריכים חלופיים.'
+    }, dest);
+  }
+}
+
+function renderDemandBanner(result, dest) {
+  const banner = document.getElementById('demandBanner');
+  if (!banner) return;
+  const levelLabel = {
+    high: '🔴 ביקוש גבוה צפוי',
+    medium: '🟡 ביקוש בינוני',
+    low: '🟢 ביקוש רגיל'
+  }[result.level] || '🟢 ביקוש רגיל';
+  const hasEvents = result.events && result.events.length > 0;
+  const eventsListHTML = hasEvents
+    ? result.events.map(e =>
+        `<div class="demand-event-chip">${e.emoji} <strong>${e.name}</strong> · ${e.dates} <span style="color:var(--danger);margin-right:4px">${e.impact}</span></div>`
+      ).join('')
+    : '';
+  const eventsToggleHTML = hasEvents
+    ? `<button class="demand-events-toggle" onclick="toggleDemandEvents(this)" aria-expanded="false">
+        <span class="demand-events-toggle-icon">&#9654;</span>
+        אירועים בתקופה (${result.events.length})
+      </button>
+      <div class="demand-events-list" style="display:none">${eventsListHTML}</div>`
+    : '';
+  const adviceHTML = result.advice
+    ? `<div class="demand-advice">💡 ${result.advice}</div>`
+    : '';
+  banner.innerHTML = `
+    <div class="demand-banner ${result.level}">
+      <div class="demand-banner-header">
+        <span class="demand-level-badge ${result.level}">${levelLabel}</span>
+        <span class="demand-title">${result.summary}</span>
+      </div>
+      ${eventsToggleHTML}
+      ${adviceHTML}
+    </div>`;
+  banner.style.display = 'block';
+}
+
+function toggleDemandEvents(btn) {
+  const list = btn.nextElementSibling;
+  const icon = btn.querySelector('.demand-events-toggle-icon');
+  const isOpen = btn.getAttribute('aria-expanded') === 'true';
+  if (isOpen) {
+    list.style.display = 'none';
+    btn.setAttribute('aria-expanded', 'false');
+    icon.style.transform = 'rotate(0deg)';
+  } else {
+    list.style.display = 'flex';
+    list.style.flexWrap = 'wrap';
+    list.style.gap = '8px';
+    list.style.marginTop = '10px';
+    btn.setAttribute('aria-expanded', 'true');
+    icon.style.transform = 'rotate(90deg)';
+  }
+}
+
+// ========== Room Type ==========
+let selectedRoomType = 'any';
+
+const ROOM_TYPE_NOTES = {
+  any:      '',
+  standard: 'חדר בסיסי — המחיר הנמוך ביותר הזמין.',
+  superior: 'חדר עם נוף, קומה גבוהה, או גודל מעט גדול יותר. בד"כ 10–20% יקר מהבסיס.',
+  club:     'כולל גישה לטרקלין המלון (Club Lounge) — ארוחת בוקר, ערב חטיפים ומשקאות. בד"כ 25–50% יקר מהבסיס.',
+  junior:   'Junior Suite — סלון קטן נפרד. שטח גדול יותר, אווירה יוקרתית. בד"כ 40–70% יקר מהבסיס.',
+  suite:    'סוויטה מלאה — חדר שינה + סלון נפרד. לרוב הכי יקר, מגיע עם שירותי קונסיירז\' ייעודיים.',
+};
+
+const ROOM_TYPE_LABELS = {
+  any: 'כל הסוגים', standard: 'Standard', superior: 'Superior',
+  club: 'Club / Lounge', junior: 'Junior Suite', suite: 'Suite',
+};
+
+function toggleRoomAccordion() {
+  const body  = document.getElementById('roomAccordionBody');
+  const arrow = document.getElementById('roomAccordionArrow');
+  const open  = body.classList.toggle('open');
+  arrow.style.transform = open ? 'rotate(90deg)' : '';
+}
+
+function selectRoomType(el) {
+  document.querySelectorAll('.room-type-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  selectedRoomType = el.dataset.room;
+
+  // עדכן summary בכותרת
+  document.getElementById('roomAccordionSummary').textContent = ROOM_TYPE_LABELS[selectedRoomType];
+
+  // הצג הערה
+  const note = document.getElementById('roomTypeNote');
+  const text = ROOM_TYPE_NOTES[selectedRoomType];
+  if (text) { note.style.display = 'block'; note.textContent = '💡 ' + text; }
+  else       { note.style.display = 'none'; }
+}
+let selectedTraveler = 'solo';
+
+const TRAVELER_LABELS = {
+  solo:     '🧳 נסיעה לבד',
+  friends:  '👯 טיול עם חברים',
+  couple:   '💑 טיול זוגי',
+  family:   '👨‍👩‍👧 טיול משפחתי',
+  business: '💼 נסיעת עסקים',
+  group:    '👥 קבוצה',
+};
+
+function selectTraveler(el) {
+  document.querySelectorAll('.traveler-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  selectedTraveler = el.dataset.who;
+}
+
+const TRIP_STYLE_LABELS = {
+  nightlife:  '🍸 חיי לילה',
+  food:       '🍽️ קולינריה',
+  beach:      '🏖️ ליד הים',
+  family:     '👨‍👩‍👧 משפחה',
+  romantic:   '💑 רומנטי',
+  culture:    '🎭 תרבות',
+  nature:     '🌿 טבע ורוגע',
+  business:   '💼 עסקים',
+  shopping:   '🛍️ קניות',
+  wellness:   '🧖 ספא ובריאות',
+  adventure:  '🧗 הרפתקאות',
+  luxury:     '✨ יוקרה',
+};
+
+function toggleTripStyle(el) {
+  const style = el.dataset.style;
+  if (el.classList.contains('active')) {
+    if (selectedTripStyles.length === 1) return;
+    el.classList.remove('active');
+    selectedTripStyles = selectedTripStyles.filter(s => s !== style);
+  } else {
+    el.classList.add('active');
+    if (!selectedTripStyles.includes(style)) selectedTripStyles.push(style);
+  }
+  updateStylesDisplay();
+}
+
+function updateStylesDisplay() {
+  const el = document.getElementById('selectedStylesDisplay');
+  if (!el) return;
+  if (selectedTripStyles.length <= 1) { el.textContent = ''; return; }
+  el.textContent = '✦ ' + selectedTripStyles.map(s => TRIP_STYLE_LABELS[s]).join(' + ');
+}
+
+async function analyzeMatchScores(hotels, dest) {
+  if (!hotels.length) return;
+  const tripNote = document.getElementById('tripNote').value.trim();
+  const styleLabel = selectedTripStyles.map(s => TRIP_STYLE_LABELS[s]).join(' + ');
+  const travelerLabel = TRAVELER_LABELS[selectedTraveler] || selectedTraveler;
+
+  // הצג spinner בכל כרטיס
+  hotels.forEach(h => {
+    const matchDiv = document.getElementById(`match-${h.id}`);
+    if (matchDiv) matchDiv.innerHTML = `<div class="match-loading"><div class="match-mini-spinner"></div><span>מנתח התאמה...</span></div>`;
+  });
+
+  const hotelList = hotels.map(h =>
+    `- id:${h.id} | ${h.name} | ${h.location} | ${h.stars}★ | תגיות: ${h.tags.join(', ')} | בריכה: ${h.pool?'כן':'לא'}`
+  ).join('\n');
+
+  const prompt = `אתה מומחה תיירות ומיקום מלונות.
+המשתמש מחפש מלון ב: ${dest}
+מי נוסע: ${travelerLabel}
+אופי הטיול: ${styleLabel}
+${tripNote ? `פרטים נוספים: ${tripNote}` : ''}
+
+דרג כל מלון מ-0 עד 100 לפי התאמה למטייל ולאופי הטיול.
+קח בחשבון: שכונה, קרבה לאטרקציות, אווירת המלון, רמת הרעש, מתאים לסוג הנוסע.
+למשל: נסיעה לבד → בטיחות, תחבורה, אווירה סוציאלית. חברים → חיי לילה, מרכזיות. משפחה → שקט, בטיחות, שירותים.
+
+מלונות:
+${hotelList}
+
+ענה רק JSON ללא backticks:
+{"matches":[{"id":1,"score":85,"reason":"משפט קצר בעברית"},...]}`;
+
+  try {
+    const res = await fetch('/api/claude', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        messages: [{ role: 'user', content: prompt }]
+      })
+    });
+    const data = await res.json();
+    const raw = data.content.map(b => b.text||'').join('').trim().replace(/```json|```/g,'').trim();
+    const result = JSON.parse(raw);
+
+    // שמור ציונים גלובלית וממיין מחדש
+    result.matches.forEach(m => { matchScores[m.id] = m; });
+    result.matches.forEach(m => renderMatchScore(m));
+    rerankByMatch(hotels);
+
+  } catch(e) {
+    hotels.forEach(h => {
+      const matchDiv = document.getElementById(`match-${h.id}`);
+      if (matchDiv) matchDiv.innerHTML = '';
+    });
+  }
+}
+
+function renderMatchScore(m) {
+  const matchDiv = document.getElementById(`match-${m.id}`);
+  if (!matchDiv) return;
+  const score = m.score;
+  const cls = score >= 75 ? 'high' : score >= 45 ? 'mid' : 'low';
+  const barColor = score >= 75 ? 'var(--success)' : score >= 45 ? 'var(--accent)' : 'var(--danger)';
+  const travelerLabel = TRAVELER_LABELS[selectedTraveler] || '';
+  const styleLabel = selectedTripStyles.map(s => TRIP_STYLE_LABELS[s]).join(' + ');
+  const contextLabel = `${travelerLabel} · ${styleLabel}`;
+  matchDiv.innerHTML = `
+    <div class="match-score-bar">
+      <div class="match-score-header">
+        <span class="match-score-label">התאמה — ${contextLabel}</span>
+        <span class="match-score-pct ${cls}">${score}%</span>
+      </div>
+      <div class="match-bar-track">
+        <div class="match-bar-fill" style="width:${score}%;background:${barColor}"></div>
+      </div>
+      <div class="match-reason">${m.reason}</div>
+    </div>`;
+}
+
+// כינויים לערים — מאפשר חיפוש בעברית, קיצורים ושמות חלופיים
+const CITY_ALIASES = {
+  'london': ['london','לונדון','uk','england','anglia'],
+  'new york': ['new york','nyc','ny','ניו יורק','usa','new york city'],
+  'paris': ['paris','פריז','france','צרפת'],
+  'berlin': ['berlin','ברלין','germany','גרמניה'],
+  'rome': ['rome','רומא','italy','איטליה'],
+  'barcelona': ['barcelona','ברצלונה','spain','ספרד'],
+  'amsterdam': ['amsterdam','אמסטרדם','netherlands','הולנד'],
+  'dubai': ['dubai','דובאי','uae'],
+  'tokyo': ['tokyo','טוקיו','japan','יפן'],
+  'bangkok': ['bangkok','בנגקוק','thailand','תאילנד'],
+};
+
+function matchesDest(hotelLocation, dest) {
+  const d = dest.trim().toLowerCase();
+  const loc = hotelLocation.toLowerCase();
+
+  // חיפוש ישיר בשם המיקום של המלון
+  if (loc.includes(d)) return true;
+
+  // חיפוש דרך כינויים
+  for (const [canonical, aliases] of Object.entries(CITY_ALIASES)) {
+    const cityMatches = aliases.some(a => d.includes(a) || a.includes(d));
+    if (cityMatches && loc.includes(canonical)) return true;
+  }
+  return false;
+}
+
+function filterHotels(dest) {
+  // המשתמש מזין תקציב במטבע הנבחר — נמיר חזרה ל-USD לצורך סינון
+  const rate = EXCHANGE_RATES[selectedCurrency] || 1;
+  const priceMinUSD = (parseInt(document.getElementById('priceMin').value) || 0) / rate;
+  const priceMaxUSD = (parseInt(document.getElementById('priceMax').value) || 99999) / rate;
+  const minRating = parseInt(document.getElementById('minRating').value) || 0;
+  const freeCancel = document.getElementById('tog-free-cancel').classList.contains('on');
+  const breakfast = document.getElementById('tog-breakfast').classList.contains('on');
+  const parking = document.getElementById('tog-parking').classList.contains('on');
+  const pool = document.getElementById('tog-pool').classList.contains('on');
+  const pets = document.getElementById('tog-pets').classList.contains('on');
+
+  return DEMO_HOTELS.filter(h => {
+    if (!matchesDest(h.location, dest)) return false;
+        const OTHER_CHAINS = ['radisson','bestwestern','choice','nh','slh','independent','boutique','rotana','kempinski','shangri-la','four-seasons','peninsula'];
+    const chainMatch = selectedChains.includes(h.chain) || (OTHER_CHAINS.includes(h.chain) && selectedChains.some(c => OTHER_CHAINS.includes(c) || c === 'other-chains'));
+    if (!chainMatch) return false;
+    if (h.pricePerNight < priceMinUSD || h.pricePerNight > priceMaxUSD) return false;
+    if (h.stars < minRating) return false;
+    if (freeCancel && !h.freeCancel) return false;
+    if (breakfast && !h.breakfast) return false;
+    if (parking && !h.parking) return false;
+    if (pool && !h.pool) return false;
+    if (pets && !h.pets) return false;
+    return true;
+  });
+}
+
+function renderResults(hotels, dest) {
+  const container = document.getElementById('resultsContainer');
+  document.getElementById('resultsTitle').textContent = `תוצאות: ${dest}`;
+  document.getElementById('resultsCount').textContent = `נמצאו ${hotels.length} מלונות · עודכן עכשיו`;
+
+  if (hotels.length === 0) {
+    const cityExists = DEMO_HOTELS.some(h => matchesDest(h.location, dest));
+    const availableCities = [...new Set(DEMO_HOTELS.map(h => h.location.split(',')[0]))].join(' · ');
+    const msg = cityExists
+      ? 'נסה לשנות את הפרמטרים, להרחיב את הרשתות, או להגדיל את טווח המחיר'
+      : `העיר "<strong>${dest}</strong>" אינה בנתוני הדמו הנוכחיים.<br><span style="font-size:0.8rem;color:var(--muted)">ערים זמינות: ${availableCities}</span>`;
+    container.innerHTML = `<div class="empty-state"><div class="empty-icon">🔍</div><div class="empty-title">לא נמצאו מלונות</div><div style="font-size:0.88rem;margin-top:10px;line-height:1.8">${msg}</div></div>`;
+    return;
+  }
+
+  document.getElementById('sortBar').style.display = 'flex';
+  document.getElementById('exportBar').classList.add('show');
+
+  container.innerHTML = hotels.map((h, i) => {
+        const badgeClass = `badge-${'marriott,ihg,hilton,hyatt,melia,radisson,nh,bestwestern,independent,boutique,slh,kempinski,rotana'.split(',').includes(h.chain) ? h.chain : 'other'}`;
+        const chainLabel = { marriott:'Marriott Bonvoy', ihg:'IHG One Rewards', hilton:'Hilton Honors', hyatt:'World of Hyatt', accor:'ALL Accor', wyndham:'Wyndham Rewards', melia:'Meliá Rewards', radisson:'Radisson Blu', nh:'NH Hotels', bestwestern:'Best Western', independent:'עצמאי', boutique:'Boutique', slh:'Small Luxury Hotels', kempinski:'Kempinski', rotana:'Rotana' }[h.chain] || h.chain;
+    const starsStr = '★'.repeat(h.stars) + '☆'.repeat(5 - h.stars);
+
+    const ptsDisplay = pointsMode !== 'cash' ? `<div class="points-price">✦ ${h.pointsPerNight.toLocaleString()} נקודות</div>` : '';
+    const cancelTag = h.freeCancel ? `<span class="tag tag-green">✓ ביטול חינם</span>` : `<span class="tag tag-red">✗ ביטול בתשלום</span>`;
+    const breakfastTag = h.breakfast ? `<span class="tag tag-blue">☕ בוקר כלול</span>` : '';
+    const extraTags = h.tags.map(t => `<span class="tag tag-gold">${t}</span>`).join('');
+    const inCompare = compareList.some(c => c.id === h.id);
+
+    const paymentInfo = {
+      prepay:  { cls:'payment-prepay',  icon:'💳', text:'תשלום מראש בלבד',        sub:'החיוב מתבצע בעת ההזמנה' },
+      onsite:  { cls:'payment-onsite',  icon:'🏨', text:'תשלום במקום האירוח',     sub:'תשלום עם הגעה / צ\'ק-אאוט' },
+      either:  { cls:'payment-either',  icon:'✦',  text:'תשלום מראש או במקום',    sub:'בחרו בהמשך תהליך ההזמנה' },
+    }[h.paymentPolicy] || { cls:'payment-either', icon:'?', text:'לא ידוע', sub:'' };
+
+    return `<div class="hotel-card" style="animation-delay:${i*0.06}s" id="card-${h.id}">
+      <div>
+        <div class="hotel-chain-badge ${badgeClass}">${chainLabel}</div>
+        <div class="hotel-name">${h.img} ${h.name}</div>
+        <div class="hotel-location">📍 ${h.location}</div>
+        <div class="hotel-tags">
+          ${cancelTag}
+          ${breakfastTag}
+          ${extraTags}
+        </div>
+        <div class="hotel-rating">
+          <span class="stars">${starsStr}</span>
+          <strong style="color:var(--text)">${h.rating}</strong>
+          <span>(${h.reviewCount.toLocaleString()} ביקורות)</span>
+          <span style="margin-right:8px;color:var(--accent)">ערך: ${h.valueScore}/5</span>
+        </div>
+        <div style="margin-top:8px;font-size:0.78rem;color:var(--muted);display:flex;align-items:center;gap:4px">
+          <span style="color:var(--accent2)">⬛</span>
+          <span>חדר בסיס: <strong style="color:var(--text)">${h.roomSqm} מ"ר</strong></span>
+          <span style="color:var(--border);margin:0 4px">·</span>
+          <span>~${Math.round(h.roomSqm * 10.764)} sq ft</span>
+        </div>
+        <div id="match-${h.id}"></div>
+      </div>
+      <div class="hotel-price-col">
+        <div>
+          <div class="price-main">${formatPrice(h.pricePerNight)}</div>
+          <div class="price-per">ללילה · כולל מסים · ${CURRENCY_META[selectedCurrency].name}</div>
+          ${selectedCurrency !== 'USD' ? `<div style="font-size:0.7rem;color:var(--muted);margin-top:2px">≈ $${h.pricePerNight} USD</div>` : ''}
+          <div class="price-compare">Booking: <span>${formatPrice(Math.round(h.pricePerNight * 1.07))}</span> יקר ב-7%</div>
+          ${ptsDisplay}
+          <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border)">
+            <span class="payment-tag ${paymentInfo.cls}">${paymentInfo.icon} ${paymentInfo.text}</span>
+            <div style="font-size:0.68rem;color:var(--muted);margin-top:4px">${paymentInfo.sub}</div>
+          </div>
+        </div>
+        <div class="book-btns">
+          <a class="book-btn book-direct" href="#" onclick="openBooking('${h.chain}',event)">הזמן ישירות ›</a>
+          <button class="book-btn book-compare" onclick="addToCompare(${h.id})">${inCompare ? '✓ בהשוואה' : '+ השוואה'}</button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ========== Sort ==========
+function sortResults(key, btn) {
+  document.querySelectorAll('.sort-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+
+  // מיון לפי התאמה — סידור מחדש ב-DOM (שומר ציונים)
+  if (key === 'match') {
+    rerankByMatch(currentResults);
+    return;
+  }
+
+  const sorted = [...currentResults].sort((a, b) => {
+    if (key === 'price') return a.pricePerNight - b.pricePerNight;
+    if (key === 'rating') return b.rating - a.rating;
+    if (key === 'chain') return a.chain.localeCompare(b.chain);
+    if (key === 'value') return b.valueScore - a.valueScore;
+    return 0;
+  });
+  const dest = document.getElementById('resultsTitle').textContent.replace('תוצאות: ', '');
+  renderResults(sorted, dest);
+  // שחזר ציוני match אם קיימים
+  if (Object.keys(matchScores).length) {
+    sorted.forEach(h => { if (matchScores[h.id]) renderMatchScore(matchScores[h.id]); });
+  }
+}
+
+// ========== Compare ==========
+function addToCompare(id) {
+  const hotel = currentResults.find(h => h.id === id);
+  if (!hotel) return;
+  if (compareList.some(h => h.id === id)) {
+    compareList = compareList.filter(h => h.id !== id);
+  } else {
+    if (compareList.length >= 3) { showNotif('⚠️ ניתן להשוות עד 3 מלונות'); return; }
+    compareList.push(hotel);
+  }
+  updateCompareBar();
+  const dest = document.getElementById('resultsTitle').textContent.replace('תוצאות: ', '');
+  renderResults(currentResults, dest);
+}
+
+function updateCompareBar() {
+  const bar = document.getElementById('compareBar');
+  const items = document.getElementById('compareItems');
+  const btn = document.getElementById('compareBtn');
+
+  if (compareList.length === 0) {
+    bar.classList.remove('show');
+    btn.style.display = 'none';
+    return;
+  }
+
+  bar.classList.add('show');
+  btn.style.display = 'block';
+  btn.textContent = `השוואה (${compareList.length})`;
+
+  items.innerHTML = compareList.map(h =>
+    `<div class="compare-chip">${h.name} <span class="compare-chip-x" onclick="removeCompare(${h.id})">✕</span></div>`
+  ).join('');
+}
+
+function removeCompare(id) {
+  compareList = compareList.filter(h => h.id !== id);
+  updateCompareBar();
+}
+
+function clearCompare() {
+  compareList = [];
+  updateCompareBar();
+}
+
+function showComparison() {
+  const modal = document.getElementById('compareModal');
+  const content = document.getElementById('compareContent');
+
+  const PAYMENT_LABELS = { prepay:'💳 מראש בלבד', onsite:'🏨 במקום האירוח', either:'✦ מראש או במקום' };
+  const currSym = CURRENCY_META[selectedCurrency].symbol;
+
+  const rows = [
+    { label: 'גודל חדר בסיס', key: h => `${h.roomSqm} מ"ר` },
+    { label: `מחיר ללילה (${currSym})`, key: h => formatPrice(h.pricePerNight) },
+    { label: 'מחיר USD', key: h => `$${h.pricePerNight}` },
+    { label: 'נקודות ללילה', key: h => `${h.pointsPerNight.toLocaleString()}` },
+    { label: 'מדיניות תשלום', key: h => PAYMENT_LABELS[h.paymentPolicy] || '—' },
+    { label: 'דירוג', key: h => `${h.rating} ★ (${h.reviewCount.toLocaleString()})` },
+    { label: 'ביטול חינם', key: h => h.freeCancel ? '✅' : '❌' },
+    { label: 'ארוחת בוקר', key: h => h.breakfast ? '✅' : '❌' },
+    { label: 'חניה חינם', key: h => h.parking ? '✅' : '❌' },
+    { label: 'בריכה/ספא', key: h => h.pool ? '✅' : '❌' },
+    { label: 'ערך לכסף', key: h => `${h.valueScore}/5` },
+  ];
+
+  const headerCols = compareList.map(h => `<th style="padding:12px;color:var(--accent);font-family:'Playfair Display',serif;text-align:center;font-size:0.95rem">${h.name}</th>`).join('');
+
+  const bodyRows = rows.map(r => {
+    const cols = compareList.map(h => `<td style="padding:10px 16px;text-align:center;border-bottom:1px solid var(--border)">${r.key(h)}</td>`).join('');
+    return `<tr><td style="padding:10px 16px;color:var(--muted);font-size:0.82rem;border-bottom:1px solid var(--border);border-right:1px solid var(--border)">${r.label}</td>${cols}</tr>`;
+  }).join('');
+
+  content.innerHTML = `<table style="width:100%;border-collapse:collapse;font-size:0.88rem">
+    <thead><tr><th style="padding:12px;text-align:right;color:var(--muted);font-size:0.75rem;border-bottom:1px solid var(--border)">פרמטר</th>${headerCols}</tr></thead>
+    <tbody>${bodyRows}</tbody>
+  </table>`;
+
+  modal.classList.add('show');
+}
+
+function openCompare() { if (compareList.length >= 2) showComparison(); else showNotif('⚠️ בחר לפחות 2 מלונות להשוואה'); }
+
+// ========== Presets ==========
+function loadPreset(name) {
+  if (name === 'business') {
+    document.querySelectorAll('.chain-toggle').forEach(el => el.classList.remove('active'));
+    selectedChains = ['marriott', 'ihg'];
+    document.querySelectorAll('.chain-toggle').forEach(el => {
+      if (['marriott','ihg'].includes(el.dataset.chain)) el.classList.add('active');
+    });
+    document.getElementById('tog-free-cancel').classList.add('on');
+    document.getElementById('tog-breakfast').classList.remove('on');
+    document.getElementById('minRating').value = '4';
+  } else if (name === 'family') {
+    document.querySelectorAll('.chain-toggle').forEach(el => el.classList.add('active'));
+    selectedChains = ['marriott','ihg','hilton','hyatt','accor','wyndham'];
+    document.getElementById('tog-pool').classList.add('on');
+    document.getElementById('tog-breakfast').classList.add('on');
+    document.getElementById('minRating').value = '3';
+  }
+  showNotif('✓ העדפות נטענו');
+}
+
+function openSavePrefs() {
+  document.getElementById('saveModal').classList.add('show');
+  document.getElementById('prefName').focus();
+}
+
+function saveCurrentPrefs() {
+  const name = document.getElementById('prefName').value.trim();
+  if (!name) { showNotif('⚠️ הכנס שם'); return; }
+
+  const prefs = {
+    name,
+    chains: [...selectedChains],
+    freeCancel: document.getElementById('tog-free-cancel').classList.contains('on'),
+    breakfast: document.getElementById('tog-breakfast').classList.contains('on'),
+    priceMax: document.getElementById('priceMax').value,
+    minRating: document.getElementById('minRating').value,
+    pointsMode,
+    createdAt: new Date().toLocaleDateString('he-IL')
+  };
+
+  savedPrefs.push(prefs);
+  localStorage.setItem('hotelPrefs', JSON.stringify(savedPrefs));
+
+  const list = document.getElementById('prefList');
+  const li = document.createElement('li');
+  li.className = 'pref-item';
+  li.innerHTML = `<div><div class="pref-name">📌 ${name}</div><div class="pref-meta">${prefs.chains.join(', ')} · ${prefs.createdAt}</div></div><span class="pref-load">טען ›</span>`;
+  li.onclick = () => {
+    prefs.chains.forEach(c => {
+      const el = document.querySelector(`[data-chain="${c}"]`);
+      if (el) el.classList.add('active');
+    });
+    selectedChains = [...prefs.chains];
+    if (prefs.freeCancel) document.getElementById('tog-free-cancel').classList.add('on');
+    if (prefs.breakfast) document.getElementById('tog-breakfast').classList.add('on');
+    showNotif(`✓ נטענו העדפות: ${name}`);
+  };
+  list.appendChild(li);
+
+  closeModal('saveModal');
+  showNotif(`✓ נשמרו העדפות: ${name}`);
+}
+
+// ========== Export ==========
+function exportCSV() {
+  if (!currentResults.length) { showNotif('⚠️ אין תוצאות לייצוא'); return; }
+  const headers = ['שם מלון','רשת','מיקום','כוכבים','דירוג','מחיר ללילה','נקודות','ביטול חינם','בוקר כלול'];
+  const rows = currentResults.map(h => [
+    h.name, h.chain, h.location, h.stars, h.rating,
+    `$${h.pricePerNight}`, h.pointsPerNight,
+    h.freeCancel ? 'כן' : 'לא', h.breakfast ? 'כן' : 'לא'
+  ]);
+  const csv = '\uFEFF' + [headers, ...rows].map(r => r.join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'hotel_search.csv';
+  a.click();
+  showNotif('✓ הקובץ הורד בהצלחה');
+}
+
+function exportPDF() { showNotif('📄 מייצא PDF... (ייצוא PDF מלא זמין בגרסה מורחבת)'); }
+function copyLinks() { showNotif('🔗 קישורים הועתקו ללוח'); }
+function exportResults() { exportCSV(); }
+
+// ========== Booking ==========
+function openBooking(chain, e) {
+  e.preventDefault();
+  const urls = {
+    marriott: 'https://marriott.com',
+    ihg: 'https://ihg.com',
+    hilton: 'https://hilton.com',
+    hyatt: 'https://hyatt.com',
+    accor: 'https://all.accor.com',
+    wyndham: 'https://wyndhamhotels.com',
+    melia: 'https://melia.com'
+  };
+  showNotif(`פותח אתר ${chain} להזמנה ישירה...`);
+  setTimeout(() => window.open(urls[chain] || '#', '_blank'), 400);
+}
+
+// ========== Helpers ==========
+function closeModal(id) { document.getElementById(id).classList.remove('show'); }
+function showNotif(msg) {
+  const el = document.getElementById('notif');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 3000);
+}
+
+// Set default dates
+const today = new Date();
+const tomorrow = new Date(today);
+tomorrow.setDate(today.getDate() + 7);
+const dayAfter = new Date(tomorrow);
+dayAfter.setDate(tomorrow.getDate() + 3);
+
+const fmt = d => d.toISOString().split('T')[0];
+document.getElementById('checkin').value = fmt(tomorrow);
+document.getElementById('checkout').value = fmt(dayAfter);
+
+// Close modal on bg click
+document.querySelectorAll('.modal-bg').forEach(bg => {
+  bg.addEventListener('click', e => { if (e.target === bg) bg.classList.remove('show'); });
+});
+
+// Enter key search
+document.getElementById('dest').addEventListener('keydown', e => { if (e.key === 'Enter') runSearch(); });
+</script>
+</body>
+</html>
